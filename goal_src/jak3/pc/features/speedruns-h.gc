@@ -76,6 +76,290 @@
    (draw-info (_type_) object)
    (reset! (_type_) object)))
 
+
+(defconstant *speedrun-category-names* (the-as (array string) (new 'static 'boxed-array :type string :length 133 :allocated-length 133
+  "Normal"
+  "Hero Mode"
+  ;; Act 1 ILs
+  "Complete Arena Training Course"
+  "Earn 1st War Amulet"
+  "Catch Kanga-Rats"
+  "Unlock Satellite"
+  "Learn to Drive a Vehicle"
+  "Beat Kleiver in Desert Race"
+  "Race For Artifacts"
+  "Beat Monks in Leaper Race"
+  "Destroy Metal Head Beasts"
+  "Earn 2nd War Amulet"
+  "Corral Wild Leapers"
+  "Rescue Wastelanders"
+  "Beat Turret Challenge"
+  "Defeat Marauders in Arena"
+  "Destroy Eggs in Nest"
+  "Climb Monk Temple Tower"
+  "Glide to Volcano"
+  "Find Satellite in Volcano"
+  "Find Oracle in Monk Temple"
+  "Defend Ashelin at Oasis"
+  "Complete Monk Temple Tests"
+  "Travel Through Catacomb Subrails"
+  "Explore Eco Mine"
+  "Escort Bomb Train"
+  "Defeat Veger's Precursor Robot"
+  ;; Act 2 ILs
+  "Reach Port via Sewer"
+  "Destroy Incoming Blast Bots"
+  "Destroy Barrier With Missile"
+  "Beat Gun Course 1"
+  "Destroy Sniper Cannons"
+  "Reach Metal Head Area via Sewer"
+  "Destroy Dark Eco Tanks"
+  "Kill Dark Plants in Forest"
+  "Destroy Eco Grid With Jinx"
+  "Hijack Eco Vehicle"
+  "Defend Port From Attack"
+  "Beat Gun Course 2"
+  "Break Barrier with Blast Bot"
+  "Defend HQ From Attack"
+  "Find Switch in Sewers"
+  "Find Cypher In Eco Grid"
+  "Race For More Artifacts"
+  "Destroy Metal-pedes in Nest"
+  "Chase Down Metal Head Beasts"
+  "Defend Spargus' Front Gate"
+  "Take Out Marauder Stronghold"
+  "Beat Pillar Ring Challenges"
+  "Destroy War Factory Defenses"
+  "Explore War Factory"
+  "Beat Cyber-Errol Boss"
+  ;; Act 3 ILs
+  "Rescue Seem at Temple"
+  "Defend Spargus From Attack"
+  "Activate Astro-Viewer in Forest"
+  "Destroy Dark Ship Shield"
+  "Blow Open Tower Door"
+  "Destroy Metal Head Tower"
+  "Reach Catacombs via Palace Ruins"
+  "Break Through Ruins"
+  "Reach Precursor Core"
+  "Destroy Dark Ship"
+  "Terraformer"
+  "Destroy Final Boss"
+  ;; Side Missions
+  "Orb Search 1 (Wasteland NE)"     ;; desert-bbush-get-to-1
+  "Orb Search 2 (Wasteland W)"      ;; desert-bbush-get-to-2
+  "Orb Search 3 (Wasteland NW)"     ;; desert-bbush-get-to-3
+  "Orb Search 4 (Wasteland SE)"     ;; desert-bbush-get-to-4
+  "Orb Search 5 (Wasteland SE)"     ;; desert-bbush-get-to-5
+  "Orb Search 6 (Wasteland W)"      ;; desert-bbush-get-to-6
+  "Orb Search 7 (Wasteland SW)"     ;; desert-bbush-get-to-7
+  "Orb Search 8 (Wasteland NE)"     ;; desert-bbush-get-to-8
+  "Orb Search 9 (Wasteland N)"      ;; desert-bbush-get-to-9
+  "Orb Search 11 (Wasteland SE)"    ;; desert-bbush-get-to-11
+  "Orb Search 12 (Wasteland E)"     ;; desert-bbush-get-to-12
+  "Orb Search 14 (Wasteland SW)"    ;; desert-bbush-get-to-14
+  "Orb Search 16 (Wasteland E)"     ;; desert-bbush-get-to-16
+  "Orb Search 17 (Wasteland NE)"    ;; desert-bbush-get-to-17
+  "Orb Search 18 (Spargus E)"       ;; wascity-bbush-get-to-18
+  "Orb Search 19 (Spargus E)"       ;; desert-bbush-get-to-19
+  "Orb Search 20 (Spargus E)"       ;; wascity-bbush-get-to-20
+  "Orb Search 21 (Spargus E)"       ;; wascity-bbush-get-to-21
+  "Orb Search 22 (Spargus W)"       ;; wascity-bbush-get-to-22
+  "Orb Search 23 (Spargus W)"       ;; wascity-bbush-get-to-23
+  "Orb Search 24 (Spargus W)"       ;; wascity-bbush-get-to-24
+  "Orb Search 25 (Spargus W)"       ;; wascity-bbush-get-to-25
+  "Orb Search 26 (Main Town Ruins)" ;; city-bbush-get-to-26
+  "Orb Search 27 (New Haven S)"     ;; city-bbush-get-to-27
+  "Orb Search 28 (Main Town Ruins)" ;; city-bbush-get-to-28
+  "Orb Search 29 (Main Town Ruins)" ;; city-bbush-get-to-29
+  "Orb Search 30 (Main Town Ruins)" ;; city-bbush-get-to-30
+  "Orb Search 31 (New Haven S)"     ;; city-bbush-get-to-31
+  "Orb Search 32 (New Haven N)"     ;; city-bbush-get-to-32
+  "Orb Search 33 (New Haven N)"     ;; city-bbush-get-to-33
+  "Orb Search 34 (Slums)"           ;; city-bbush-get-to-34
+  "Orb Search 35 (Slums)"           ;; city-bbush-get-to-35
+  "Orb Search 36 (Industrial N)"    ;; city-bbush-get-to-36
+  "Orb Search 37 (Industrial N)"    ;; city-bbush-get-to-37
+  "Orb Search 38 (Industrial S)"    ;; city-bbush-get-to-38
+  "Orb Search 39 (Industrial S)"    ;; city-bbush-get-to-39
+  "Orb Search 40 (Industrial S)"    ;; city-bbush-get-to-40
+  "Orb Search 41 (Port)"            ;; city-bbush-get-to-41
+  "Orb Search 42 (Port)"            ;; city-bbush-get-to-42
+  "Orb Search 43 (Port)"            ;; city-bbush-get-to-43
+  "Orb Search 44 (Port)"            ;; city-bbush-get-to-44
+  "Ring Race 1 (Wasteland SE)"      ;; desert-bbush-ring-1
+  "Ring Race 2 (Wasteland SW)"      ;; desert-bbush-ring-2
+  "Ring Race 3 (Spargus W)"         ;; wascity-bbush-ring-3
+  "Ring Race 4 (Spargus E)"         ;; wascity-bbush-ring-4
+  "Ring Race 5 (New Haven S)"       ;; city-bbush-ring-5
+  "Ring Race 6 (Industrial S)"      ;; city-bbush-ring-6
+  "Pod Spider Hunt"                 ;; desert-bbush-egg-spider-1
+  "Spirit Chase 1 (Wasteland)"      ;; desert-bbush-spirit-chase-1
+  "Spirit Chase 2 (Spargus)"        ;; wascity-bbush-spirit-chase-2
+  "Spirit Chase 3 (Slums)"          ;; city-bbush-spirit-chase-3
+  "Timer Race 1 (Wasteland)"        ;; desert-bbush-timer-chase-1
+  "Timer Race 2 (Spargus)"          ;; wascity-bbush-timer-chase-2
+  "Single Hang Time Challenge"      ;; desert-bbush-air-time
+  "Total Hang Time Challenge"       ;; desert-bbush-total-air-time
+  "Single Distance Challenge"       ;; desert-bbush-jump-distance
+  "Total Distance Challenge"        ;; desert-bbush-total-jump-distance
+  "Roll Challenge"                  ;; desert-bbush-roll-count
+  "Wasteland Racetrack Time Trial"  ;; desert-bbush-time-trial-1
+  "Wasteland Rally"                 ;; desert-bbush-rally
+  "Port Missile Challenge"          ;; city-bbush-port-attack
+  "Rescue More Wastelanders"        ;; desert-rescue-bbush
+  "JET-Board Challenge (Gold)"      ;; city-jetboard-bbush
+  "Destroy Marauders (Gold)"        ;; desert-bbush-destroy-interceptors
+  "Satellite (Gold)"                ;; wascity-pre-game-2
+  "Turret Challenge (Gold)"         ;; wascity-gungame-2
+  "Eco Grid (Gold)"                 ;; city-power-game-2
+  
+  "Reach Catacombs via Palace Ruins" ;; (w/ Side Mission)" ;; palace-ruins-patrol-w-bbush
+  "Break Through Ruins" ;;  (w/ Side Mission)" ;; palace-ruins-attack-w-bbush
+  )))
+
+(defconstant *speedrun-category-names-2* (the-as (array string) (new 'static 'boxed-array :type string :length 133 :allocated-length 133
+  #f ;; "Normal"
+  #f ;; "Hero Mode"
+  ;; Act 1 ILs
+  #f ;; "Complete Arena Training Course"
+  #f ;; "Earn 1st War Amulet"
+  #f ;; "Catch Kanga-Rats"
+  #f ;; "Unlock Satellite"
+  #f ;; "Learn to Drive a Vehicle"
+  #f ;; "Beat Kleiver in Desert Race"
+  #f ;; "Race For Artifacts"
+  #f ;; "Beat Monks in Leaper Race"
+  #f ;; "Destroy Metal Head Beasts"
+  #f ;; "Earn 2nd War Amulet"
+  #f ;; "Corral Wild Leapers"
+  #f ;; "Rescue Wastelanders"
+  #f ;; "Beat Turret Challenge"
+  #f ;; "Defeat Marauders in Arena"
+  #f ;; "Destroy Eggs in Nest"
+  #f ;; "Climb Monk Temple Tower"
+  #f ;; "Glide to Volcano"
+  #f ;; "Find Satellite in Volcano"
+  #f ;; "Find Oracle in Monk Temple"
+  #f ;; "Defend Ashelin at Oasis"
+  #f ;; "Complete Monk Temple Tests"
+  #f ;; "Travel Through Catacomb Subrails"
+  #f ;; "Explore Eco Mine"
+  #f ;; "Escort Bomb Train"
+  #f ;; "Defeat Veger's Precursor Robot"
+  ;; Act 2 ILs
+  #f ;; "Reach Port via Sewer"
+  #f ;; "Destroy Incoming Blast Bots"
+  #f ;; "Destroy Barrier With Missile"
+  #f ;; "Beat Gun Course 1"
+  #f ;; "Destroy Sniper Cannons"
+  #f ;; "Reach Metal Head Area via Sewer"
+  #f ;; "Destroy Dark Eco Tanks"
+  #f ;; "Kill Dark Plants in Forest"
+  #f ;; "Destroy Eco Grid With Jinx"
+  #f ;; "Hijack Eco Vehicle"
+  #f ;; "Defend Port From Attack"
+  #f ;; "Beat Gun Course 2"
+  #f ;; "Break Barrier with Blast Bot"
+  #f ;; "Defend HQ From Attack"
+  #f ;; "Find Switch in Sewers"
+  #f ;; "Find Cypher In Eco Grid"
+  #f ;; "Race For More Artifacts"
+  #f ;; "Destroy Metal-pedes in Nest"
+  #f ;; "Chase Down Metal Head Beasts"
+  #f ;; "Defend Spargus' Front Gate"
+  #f ;; "Take Out Marauder Stronghold"
+  #f ;; "Beat Pillar Ring Challenges"
+  #f ;; "Destroy War Factory Defenses"
+  #f ;; "Explore War Factory"
+  #f ;; "Beat Cyber-Errol Boss"
+  ;; Act 3 ILs
+  #f ;; "Rescue Seem at Temple"
+  #f ;; "Defend Spargus From Attack"
+  #f ;; "Activate Astro-Viewer in Forest"
+  #f ;; "Destroy Dark Ship Shield"
+  #f ;; "Blow Open Tower Door"
+  #f ;; "Destroy Metal Head Tower"
+  #f ;; "Reach Catacombs via Palace Ruins"
+  #f ;; "Break Through Ruins"
+  #f ;; "Reach Precursor Core"
+  #f ;; "Destroy Dark Ship"
+  #f ;; "Terraformer"
+  #f ;; "Destroy Final Boss"
+  ;; Side Missions
+  #f ;; "Orb Search 1 (Wasteland NE)"     ;; desert-bbush-get-to-1
+  #f ;; "Orb Search 2 (Wasteland W)"      ;; desert-bbush-get-to-2
+  #f ;; "Orb Search 3 (Wasteland NW)"     ;; desert-bbush-get-to-3
+  #f ;; "Orb Search 4 (Wasteland SE)"     ;; desert-bbush-get-to-4
+  #f ;; "Orb Search 5 (Wasteland SE)"     ;; desert-bbush-get-to-5
+  #f ;; "Orb Search 6 (Wasteland W)"      ;; desert-bbush-get-to-6
+  #f ;; "Orb Search 7 (Wasteland SW)"     ;; desert-bbush-get-to-7
+  #f ;; "Orb Search 8 (Wasteland NE)"     ;; desert-bbush-get-to-8
+  #f ;; "Orb Search 9 (Wasteland N)"      ;; desert-bbush-get-to-9
+  #f ;; "Orb Search 11 (Wasteland SE)"    ;; desert-bbush-get-to-11
+  #f ;; "Orb Search 12 (Wasteland E)"     ;; desert-bbush-get-to-12
+  #f ;; "Orb Search 14 (Wasteland SW)"    ;; desert-bbush-get-to-14
+  #f ;; "Orb Search 16 (Wasteland E)"     ;; desert-bbush-get-to-16
+  #f ;; "Orb Search 17 (Wasteland NE)"    ;; desert-bbush-get-to-17
+  #f ;; "Orb Search 18 (Spargus E)"       ;; wascity-bbush-get-to-18
+  #f ;; "Orb Search 19 (Spargus E)"       ;; desert-bbush-get-to-19
+  #f ;; "Orb Search 20 (Spargus E)"       ;; wascity-bbush-get-to-20
+  #f ;; "Orb Search 21 (Spargus E)"       ;; wascity-bbush-get-to-21
+  #f ;; "Orb Search 22 (Spargus W)"       ;; wascity-bbush-get-to-22
+  #f ;; "Orb Search 23 (Spargus W)"       ;; wascity-bbush-get-to-23
+  #f ;; "Orb Search 24 (Spargus W)"       ;; wascity-bbush-get-to-24
+  #f ;; "Orb Search 25 (Spargus W)"       ;; wascity-bbush-get-to-25
+  #f ;; "Orb Search 26 (Main Town Ruins)" ;; city-bbush-get-to-26
+  #f ;; "Orb Search 27 (New Haven S)"     ;; city-bbush-get-to-27
+  #f ;; "Orb Search 28 (Main Town Ruins)" ;; city-bbush-get-to-28
+  #f ;; "Orb Search 29 (Main Town Ruins)" ;; city-bbush-get-to-29
+  #f ;; "Orb Search 30 (Main Town Ruins)" ;; city-bbush-get-to-30
+  #f ;; "Orb Search 31 (New Haven S)"     ;; city-bbush-get-to-31
+  #f ;; "Orb Search 32 (New Haven N)"     ;; city-bbush-get-to-32
+  #f ;; "Orb Search 33 (New Haven N)"     ;; city-bbush-get-to-33
+  #f ;; "Orb Search 34 (Slums)"           ;; city-bbush-get-to-34
+  #f ;; "Orb Search 35 (Slums)"           ;; city-bbush-get-to-35
+  #f ;; "Orb Search 36 (Industrial N)"    ;; city-bbush-get-to-36
+  #f ;; "Orb Search 37 (Industrial N)"    ;; city-bbush-get-to-37
+  #f ;; "Orb Search 38 (Industrial S)"    ;; city-bbush-get-to-38
+  #f ;; "Orb Search 39 (Industrial S)"    ;; city-bbush-get-to-39
+  #f ;; "Orb Search 40 (Industrial S)"    ;; city-bbush-get-to-40
+  #f ;; "Orb Search 41 (Port)"            ;; city-bbush-get-to-41
+  #f ;; "Orb Search 42 (Port)"            ;; city-bbush-get-to-42
+  #f ;; "Orb Search 43 (Port)"            ;; city-bbush-get-to-43
+  #f ;; "Orb Search 44 (Port)"            ;; city-bbush-get-to-44
+  #f ;; "Ring Race 1 (Wasteland SE)"      ;; desert-bbush-ring-1
+  #f ;; "Ring Race 2 (Wasteland SW)"      ;; desert-bbush-ring-2
+  #f ;; "Ring Race 3 (Spargus W)"         ;; wascity-bbush-ring-3
+  #f ;; "Ring Race 4 (Spargus E)"         ;; wascity-bbush-ring-4
+  #f ;; "Ring Race 5 (New Haven S)"       ;; city-bbush-ring-5
+  #f ;; "Ring Race 6 (Industrial S)"      ;; city-bbush-ring-6
+  #f ;; "Pod Spider Hunt"                 ;; desert-bbush-egg-spider-1
+  #f ;; "Spirit Chase 1 (Wasteland)"      ;; desert-bbush-spirit-chase-1
+  #f ;; "Spirit Chase 2 (Spargus)"        ;; wascity-bbush-spirit-chase-2
+  #f ;; "Spirit Chase 3 (Slums)"          ;; city-bbush-spirit-chase-3
+  #f ;; "Timer Race 1 (Wasteland)"        ;; desert-bbush-timer-chase-1
+  #f ;; "Timer Race 2 (Spargus)"          ;; wascity-bbush-timer-chase-2
+  #f ;; "Single Hang Time Challenge"      ;; desert-bbush-air-time
+  #f ;; "Total Hang Time Challenge"       ;; desert-bbush-total-air-time
+  #f ;; "Single Distance Challenge"       ;; desert-bbush-jump-distance
+  #f ;; "Total Distance Challenge"        ;; desert-bbush-total-jump-distance
+  #f ;; "Roll Challenge"                  ;; desert-bbush-roll-count
+  #f ;; "Wasteland Racetrack Time Trial"  ;; desert-bbush-time-trial-1
+  #f ;; "Wasteland Rally"                 ;; desert-bbush-rally
+  #f ;; "Port Missile Challenge"          ;; city-bbush-port-attack
+  #f ;; "Rescue More Wastelanders"        ;; desert-rescue-bbush
+  #f ;; "JET-Board Challenge (Gold)"      ;; city-jetboard-bbush
+  #f ;; "Destroy Marauders (Gold)"        ;; desert-bbush-destroy-interceptors
+  #f ;; "Satellite (Gold)"                ;; wascity-pre-game-2
+  #f ;; "Turret Challenge (Gold)"         ;; wascity-gungame-2
+  #f ;; "Eco Grid (Gold)"                 ;; city-power-game-2
+  
+  "(w/ Side Mission)" ;; "Reach Catacombs via Palace Ruins (w/ Side Mission)" ;; palace-ruins-patrol-w-bbush
+  "(w/ Side Mission)" ;; "Break Through Ruins (w/ Side Mission)" ;; palace-ruins-attack-w-bbush
+  )))
+
+(define *il-hero-mode?* #f)
 (defenum speedrun-category
   :type uint32
   ;; Main Categories
@@ -89,6 +373,141 @@
   (post-game-heromode 5)
   (act-2-heromode 6)
   (act-3-heromode 7)
+  ;; Act 1 ILs
+  (arena-training-1	8)
+  (arena-fight-1	9)
+  (wascity-chase	10)
+  (wascity-pre-game	11)
+  (desert-turtle-training	12)
+  (desert-course-race	13)
+  (desert-artifact-race-1	14)
+  (wascity-leaper-race	15)
+  (desert-hover	16)
+  (arena-fight-2	17)
+  (desert-catch-lizards	18)
+  (desert-rescue	19)
+  (wascity-gungame	20)
+  (arena-fight-3	21)
+  (nest-eggs	22)
+  (temple-climb	23)
+  (desert-glide	24)
+  (volcano-darkeco	25)
+  (temple-oracle	26)
+  (desert-oasis-defense	27)
+  (temple-tests	28)
+  (comb-travel	29)
+  (mine-explore	30)
+  (mine-blow	31)
+  (mine-boss	32)
+  ;; Act 2 ILs
+  (sewer-met-hum	33)
+  (city-port-fight	34)
+  (city-port-attack	35)
+  (city-gun-course-1	36)
+  (city-sniper-fight	37)
+  (sewer-kg-met	38)
+  (city-destroy-darkeco	39)
+  (forest-kill-plants	40)
+  (city-destroy-grid	41)
+  (city-hijack-vehicle	42)
+  (city-port-assault	43)
+  (city-gun-course-2	44)
+  (city-blow-barricade	45)
+  (city-protect-hq	46)
+  (sewer-hum-kg	47)
+  (city-power-game	48)
+  (desert-artifact-race-2	49)
+  (nest-hunt	50)
+  (desert-beast-battle	51)
+  (desert-jump-mission	52)
+  (desert-chase-marauders	53)
+  (forest-ring-chase	54)
+  (factory-sky-battle	55)
+  (factory-assault	56)
+  (factory-boss	57)
+  ;; Act 3 ILs
+  (temple-defend	58)
+  (wascity-defend	59)
+  (forest-turn-on-machine	60)
+  (precursor-tour	61)
+  (city-blow-tower	62)
+  (tower-destroy	63)
+  (palace-ruins-patrol	64)
+  (palace-ruins-attack	65)
+  (comb-wild-ride	66)
+  (precursor-destroy-ship	67)
+  (terraformer 68)
+  (desert-final-boss	69)
+  ;; Side Missions
+  (desert-bbush-get-to-1 70)
+  (desert-bbush-get-to-2 71)
+  (desert-bbush-get-to-3 72)
+  (desert-bbush-get-to-4 73)
+  (desert-bbush-get-to-5 74)
+  (desert-bbush-get-to-6 75)
+  (desert-bbush-get-to-7 76)
+  (desert-bbush-get-to-8 77)
+  (desert-bbush-get-to-9 78)
+  (desert-bbush-get-to-11 79)
+  (desert-bbush-get-to-12 80)
+  (desert-bbush-get-to-14 81)
+  (desert-bbush-get-to-16 82)
+  (desert-bbush-get-to-17 83)
+  (wascity-bbush-get-to-18 84)
+  (desert-bbush-get-to-19 85)
+  (wascity-bbush-get-to-20 86)
+  (wascity-bbush-get-to-21 87)
+  (wascity-bbush-get-to-22 88)
+  (wascity-bbush-get-to-23 89)
+  (wascity-bbush-get-to-24 90)
+  (wascity-bbush-get-to-25 91)
+  (city-bbush-get-to-26 92)
+  (city-bbush-get-to-27 93)
+  (city-bbush-get-to-28 94)
+  (city-bbush-get-to-29 95)
+  (city-bbush-get-to-30 96)
+  (city-bbush-get-to-31 97)
+  (city-bbush-get-to-32 98)
+  (city-bbush-get-to-33 99)
+  (city-bbush-get-to-34 100)
+  (city-bbush-get-to-35 101)
+  (city-bbush-get-to-36 102)
+  (city-bbush-get-to-37 103)
+  (city-bbush-get-to-38 104)
+  (city-bbush-get-to-39 105)
+  (city-bbush-get-to-40 106)
+  (city-bbush-get-to-41 107)
+  (city-bbush-get-to-42 108)
+  (city-bbush-get-to-43 109)
+  (city-bbush-get-to-44 110)
+  (desert-bbush-ring-1 111)
+  (desert-bbush-ring-2 112)
+  (wascity-bbush-ring-3 113)
+  (wascity-bbush-ring-4 114)
+  (city-bbush-ring-5 115)
+  (city-bbush-ring-6 116)
+  (desert-bbush-egg-spider-1 117)
+  (desert-bbush-spirit-chase-1 118)
+  (wascity-bbush-spirit-chase-2 119)
+  (city-bbush-spirit-chase-3 120)
+  (desert-bbush-timer-chase-1 121)
+  (wascity-bbush-timer-chase-2 122)
+  (desert-bbush-air-time 123)
+  (desert-bbush-total-air-time 124)
+  (desert-bbush-jump-distance 125)
+  (desert-bbush-total-jump-distance 126)
+  (desert-bbush-roll-count 127)
+  (desert-bbush-time-trial-1 128)
+  (desert-bbush-rally 129)
+  (city-bbush-port-attack 130)
+  (desert-rescue-bbush 131)
+  (city-jetboard-bbush 132)
+  (desert-bbush-destroy-interceptors 133)
+  (wascity-pre-game-2 134)
+  (wascity-gungame-2 135)
+  (city-power-game-2 136)
+  (palace-ruins-patrol-w-bbush 137)
+  (palace-ruins-attack-w-bbush 138)
   ;; TODO - add ILs and such later
   ;; there's no point in adding categories that just start from a new-game and have later restrictions
   ;; because we aren't going to modify the code to make that possible
@@ -115,10 +534,12 @@
    (practicing?                         symbol)
    (active-practice-objective           speedrun-practice-objective)
    (waiting-to-record-practice-attempt? symbol)
-   (run-started-at                      time-frame))
+   (run-started-at                      time-frame)
+   (override-vehicle                    vehicle-type))
   (:methods
    (set-category! (_type_ speedrun-category) object)
    (start-run! (_type_) object)
+   (start-individual-level-run! (_type_ game-task symbol game-secrets) none)
    (enforce-settings! (_type_) object)
    (update! (_type_) object)
    (draw-run-info (_type_) object)))

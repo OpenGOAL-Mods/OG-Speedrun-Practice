@@ -229,6 +229,106 @@
   (reset-speedrunner-mode-secrets! obj (speedrun-category post-game))
   (none))
 
+(defmethod start-individual-level-run! ((this speedrun-info) (tsk game-task) (side-mish? symbol) (secrets game-secrets))
+  (let ((end-tsk (case tsk
+                  (((game-task palace-ruins-patrol-w-bbush))
+                    (game-task palace-ruins-patrol))
+                  (((game-task palace-ruins-attack-w-bbush))
+                    (game-task palace-ruins-attack))
+                  (else
+                    tsk)
+                  )))
+    (set! (-> this active-practice-objective end-task) end-tsk)
+    ;; remove any camera settings from active run
+    (kill-all-persisters *setting-control*)
+    (when *il-hero-mode?*
+      (logior! (-> *game-info* secrets) (game-secrets hero-mode))
+      (logior! (-> *game-info* purchase-secrets) (game-secrets hero-mode)))
+    (start 'play (get-continue-by-name *game-info* (play-task tsk 'debug 'play)))
+    (set-master-mode 'game)
+    
+    (case tsk
+      (((game-task palace-ruins-patrol-w-bbush))
+        (task-node-close! (game-task-node palace-ruins-patrol-stadium) 'event))
+      (((game-task palace-ruins-attack-w-bbush))
+        (task-node-close! (game-task-node palace-ruins-attack-introduction) 'event))
+      )
+
+    ;; spawn a process that suspends until jak is properly spawned, before starting timer
+    (process-spawn-function process 
+      (lambda :behavior process ((side-mish? symbol) (tsk game-task))
+        (let ((target-continued? #f))
+          (until (and target-continued?
+                      (< (-> *game-info* blackout-time) (get-current-time)) 
+                      (= (-> *setting-control* user-default bg-a-force) 0.0))
+            ;; (if *target* (format 0 "target is in state ~A~%" (-> *target* next-state name)))
+            (suspend)
+            (when (and *target* (!= (-> *target* next-state name) 'target-continue))
+              (true! target-continued?)))
+          )
+        ;; never ended up using this, we'd need to pass it into the lambda to properly use it
+        ;; (logior! (-> *game-info* secrets) secrets)
+
+        (when *il-hero-mode?*
+         (mark-played! (-> *talker-speech* 138)) ;; prevent 600 orbs popup
+         (send-event *target* 'get-pickup (pickup-type skill) 1000.0)
+         (send-event *target* 'get-pickup (pickup-type gem) 1000.0)
+         (set! (-> *game-info* secrets) (the-as game-secrets (-> *pc-settings* speedrunner-mode-hm-secrets)))
+         (set! (-> *game-info* purchase-secrets) (the-as game-secrets (-> *pc-settings* speedrunner-mode-hm-secrets)))
+         (logior! (-> *game-info* features) HERO_MODE_FEATURES)
+         )
+
+        (cond
+          (side-mish?
+            ;; post-game for side missions
+            (task-close! "city-win-resolution")
+            ;; give most of the standard hero-mode secrets by default
+            (logior! (-> *game-info* secrets) (game-secrets endless-ammo
+                                                            invulnerable
+                                                            endless-dark
+                                                            endless-light
+                                                            unlimited-turbos
+                                                            vehicle-hit-points
+                                                            board-fast
+                                                            vehicle-fox
+                                                            vehicle-mirage
+                                                            vehicle-x-ride
+                                                            darkjak-tracking
+                                                            button-invis
+                                                            gun-upgrade-red-1
+                                                            gun-upgrade-red-2
+                                                            gun-upgrade-red-3
+                                                            gun-upgrade-yellow-1
+                                                            gun-upgrade-yellow-2
+                                                            gun-upgrade-yellow-3
+                                                            gun-upgrade-blue-1
+                                                            gun-upgrade-blue-2
+                                                            gun-upgrade-blue-3
+                                                            gun-upgrade-dark-1
+                                                            gun-upgrade-dark-2
+                                                            gun-upgrade-dark-3
+                                                            gun-upgrade-ammo-red
+                                                            gun-upgrade-ammo-yellow
+                                                            gun-upgrade-ammo-blue
+                                                            gun-upgrade-ammo-dark
+                                                            ))
+            (logior! (-> *game-info* purchase-secrets) (-> *game-info* secrets))
+            (logior! (-> *game-info* vehicles) (game-vehicles v-fox v-mirage v-x-ride))
+            )
+          (else
+            ;; not side mish
+            (set! (-> *speedrun-info* override-vehicle) (the-as vehicle-type 0)) ;; override vehicles should only apply for side missions
+            )
+          )
+        (start! (the-as speedrun-timer (ppointer->process (-> *speedrun-manager* 0 timer))))
+        )
+      side-mish?
+      tsk
+      )
+    )
+  (none)
+  )
+
 (define-extern reset-arena-trainer-globals (function none))
 (defmethod start-run! ((this speedrun-info))
   ;; turn on speedrun verification display
@@ -358,7 +458,275 @@
          (until (and *target* (!= (-> *target* next-state name) 'target-continue))
            (suspend))
          (when (nonzero? (-> *speedrun-info* active-custom-category completed-task))
-           (task-resolution-close! (-> *speedrun-info* active-custom-category completed-task)))))))
+           (task-resolution-close! (-> *speedrun-info* active-custom-category completed-task))))))
+    ;; Act 1 ILs
+    (((speedrun-category arena-training-1))
+      (start-individual-level-run! this (game-task arena-training-1) #f (game-secrets)))
+    (((speedrun-category arena-fight-1))
+      (start-individual-level-run! this (game-task arena-fight-1) #f (game-secrets)))
+    (((speedrun-category wascity-chase))
+      (start-individual-level-run! this (game-task wascity-chase) #f (game-secrets)))
+    (((speedrun-category wascity-pre-game))
+      (start-individual-level-run! this (game-task wascity-pre-game) #f (game-secrets)))
+    (((speedrun-category desert-turtle-training))
+      (start-individual-level-run! this (game-task desert-turtle-training) #f (game-secrets)))
+    (((speedrun-category desert-course-race))
+      (start-individual-level-run! this (game-task desert-course-race) #f (game-secrets)))
+    (((speedrun-category desert-artifact-race-1))
+      (start-individual-level-run! this (game-task desert-artifact-race-1) #f (game-secrets)))
+    (((speedrun-category wascity-leaper-race))
+      (start-individual-level-run! this (game-task wascity-leaper-race) #f (game-secrets)))
+    (((speedrun-category desert-hover))
+      (start-individual-level-run! this (game-task desert-hover) #f (game-secrets)))
+    (((speedrun-category arena-fight-2))
+      (start-individual-level-run! this (game-task arena-fight-2) #f (game-secrets)))
+    (((speedrun-category desert-catch-lizards))
+      (start-individual-level-run! this (game-task desert-catch-lizards) #f (game-secrets)))
+    (((speedrun-category desert-rescue))
+      (start-individual-level-run! this (game-task desert-rescue) #f (game-secrets)))
+    (((speedrun-category wascity-gungame))
+      (start-individual-level-run! this (game-task wascity-gungame) #f (game-secrets)))
+    (((speedrun-category arena-fight-3))
+      (start-individual-level-run! this (game-task arena-fight-3) #f (game-secrets)))
+    (((speedrun-category nest-eggs))
+      (start-individual-level-run! this (game-task nest-eggs) #f (game-secrets)))
+    (((speedrun-category temple-climb))
+      (start-individual-level-run! this (game-task temple-climb) #f (game-secrets)))
+    (((speedrun-category desert-glide))
+      (start-individual-level-run! this (game-task desert-glide) #f (game-secrets)))
+    (((speedrun-category volcano-darkeco))
+      (start-individual-level-run! this (game-task volcano-darkeco) #f (game-secrets)))
+    (((speedrun-category temple-oracle))
+      (start-individual-level-run! this (game-task temple-oracle) #f (game-secrets)))
+    (((speedrun-category desert-oasis-defense))
+      (start-individual-level-run! this (game-task desert-oasis-defense) #f (game-secrets)))
+    (((speedrun-category temple-tests))
+      (start-individual-level-run! this (game-task temple-tests) #f (game-secrets)))
+    (((speedrun-category comb-travel))
+      (start-individual-level-run! this (game-task comb-travel) #f (game-secrets)))
+    (((speedrun-category mine-explore))
+      (start-individual-level-run! this (game-task mine-explore) #f (game-secrets)))
+    (((speedrun-category mine-blow))
+      (start-individual-level-run! this (game-task mine-blow) #f (game-secrets)))
+    (((speedrun-category mine-boss))
+      (start-individual-level-run! this (game-task mine-boss) #f (game-secrets)))
+    ;; Act 2 ILs
+    (((speedrun-category sewer-met-hum))
+      (start-individual-level-run! this (game-task sewer-met-hum) #f (game-secrets)))
+    (((speedrun-category city-port-fight))
+      (start-individual-level-run! this (game-task city-port-fight) #f (game-secrets)))
+    (((speedrun-category city-port-attack))
+      (start-individual-level-run! this (game-task city-port-attack) #f (game-secrets)))
+    (((speedrun-category city-gun-course-1))
+      (start-individual-level-run! this (game-task city-gun-course-1) #f (game-secrets)))
+    (((speedrun-category city-sniper-fight))
+      (start-individual-level-run! this (game-task city-sniper-fight) #f (game-secrets)))
+    (((speedrun-category sewer-kg-met))
+      (start-individual-level-run! this (game-task sewer-kg-met) #f (game-secrets)))
+    (((speedrun-category city-destroy-darkeco))
+      (start-individual-level-run! this (game-task city-destroy-darkeco) #f (game-secrets)))
+    (((speedrun-category forest-kill-plants))
+      (start-individual-level-run! this (game-task forest-kill-plants) #f (game-secrets)))
+    (((speedrun-category city-destroy-grid))
+      (start-individual-level-run! this (game-task city-destroy-grid) #f (game-secrets)))
+    (((speedrun-category city-hijack-vehicle))
+      (start-individual-level-run! this (game-task city-hijack-vehicle) #f (game-secrets)))
+    (((speedrun-category city-port-assault))
+      (start-individual-level-run! this (game-task city-port-assault) #f (game-secrets)))
+    (((speedrun-category city-gun-course-2))
+      (start-individual-level-run! this (game-task city-gun-course-2) #f (game-secrets)))
+    (((speedrun-category city-blow-barricade))
+      (start-individual-level-run! this (game-task city-blow-barricade) #f (game-secrets)))
+    (((speedrun-category city-protect-hq))
+      (start-individual-level-run! this (game-task city-protect-hq) #f (game-secrets)))
+    (((speedrun-category sewer-hum-kg))
+      (start-individual-level-run! this (game-task sewer-hum-kg) #f (game-secrets)))
+    (((speedrun-category city-power-game))
+      (start-individual-level-run! this (game-task city-power-game) #f (game-secrets)))
+    (((speedrun-category desert-artifact-race-2))
+      (start-individual-level-run! this (game-task desert-artifact-race-2) #f (game-secrets)))
+    (((speedrun-category nest-hunt))
+      (start-individual-level-run! this (game-task nest-hunt) #f (game-secrets)))
+    (((speedrun-category desert-beast-battle))
+      (start-individual-level-run! this (game-task desert-beast-battle) #f (game-secrets)))
+    (((speedrun-category desert-jump-mission))
+      (start-individual-level-run! this (game-task desert-jump-mission) #f (game-secrets)))
+    (((speedrun-category desert-chase-marauders))
+      (start-individual-level-run! this (game-task desert-chase-marauders) #f (game-secrets)))
+    (((speedrun-category forest-ring-chase))
+      (start-individual-level-run! this (game-task forest-ring-chase) #f (game-secrets)))
+    (((speedrun-category factory-sky-battle))
+      (start-individual-level-run! this (game-task factory-sky-battle) #f (game-secrets)))
+    (((speedrun-category factory-assault))
+      (start-individual-level-run! this (game-task factory-assault) #f (game-secrets)))
+    (((speedrun-category factory-boss))
+      (start-individual-level-run! this (game-task factory-boss) #f (game-secrets)))
+    ;; Act 3 ILs
+    (((speedrun-category temple-defend))
+      (start-individual-level-run! this (game-task temple-defend) #f (game-secrets)))
+    (((speedrun-category wascity-defend))
+      (start-individual-level-run! this (game-task wascity-defend) #f (game-secrets)))
+    (((speedrun-category forest-turn-on-machine))
+      (start-individual-level-run! this (game-task forest-turn-on-machine) #f (game-secrets)))
+    (((speedrun-category precursor-tour))
+      (start-individual-level-run! this (game-task precursor-tour) #f (game-secrets)))
+    (((speedrun-category city-blow-tower))
+      (start-individual-level-run! this (game-task city-blow-tower) #f (game-secrets)))
+    (((speedrun-category tower-destroy))
+      (start-individual-level-run! this (game-task tower-destroy) #f (game-secrets)))
+    (((speedrun-category palace-ruins-patrol))
+      (start-individual-level-run! this (game-task palace-ruins-patrol) #f (game-secrets)))
+    (((speedrun-category palace-ruins-patrol-w-bbush))
+      (start-individual-level-run! this (game-task palace-ruins-patrol-w-bbush) #f (game-secrets)))
+    (((speedrun-category palace-ruins-attack))
+      (start-individual-level-run! this (game-task palace-ruins-attack) #f (game-secrets)))
+    (((speedrun-category palace-ruins-attack-w-bbush))
+      (start-individual-level-run! this (game-task palace-ruins-attack-w-bbush) #f (game-secrets)))
+    (((speedrun-category comb-wild-ride))
+      (start-individual-level-run! this (game-task comb-wild-ride) #f (game-secrets)))
+    (((speedrun-category precursor-destroy-ship))
+      (start-individual-level-run! this (game-task precursor-destroy-ship) #f (game-secrets)))
+    (((speedrun-category terraformer))
+      (start-individual-level-run! this (game-task terraformer) #f (game-secrets)))
+    (((speedrun-category desert-final-boss))
+      (start-individual-level-run! this (game-task desert-final-boss) #f (game-secrets)))
+    
+    ;; Side Missions
+    (((speedrun-category desert-bbush-get-to-1))
+      (start-individual-level-run! this (game-task desert-bbush-get-to-1) #t (game-secrets)))
+    (((speedrun-category desert-bbush-get-to-2))
+      (start-individual-level-run! this (game-task desert-bbush-get-to-2) #t (game-secrets)))
+    (((speedrun-category desert-bbush-get-to-3))
+      (start-individual-level-run! this (game-task desert-bbush-get-to-3) #t (game-secrets)))
+    (((speedrun-category desert-bbush-get-to-4))
+      (start-individual-level-run! this (game-task desert-bbush-get-to-4) #t (game-secrets)))
+    (((speedrun-category desert-bbush-get-to-5))
+      (start-individual-level-run! this (game-task desert-bbush-get-to-5) #t (game-secrets)))
+    (((speedrun-category desert-bbush-get-to-6))
+      (start-individual-level-run! this (game-task desert-bbush-get-to-6) #t (game-secrets)))
+    (((speedrun-category desert-bbush-get-to-7))
+      (start-individual-level-run! this (game-task desert-bbush-get-to-7) #t (game-secrets)))
+    (((speedrun-category desert-bbush-get-to-8))
+      (start-individual-level-run! this (game-task desert-bbush-get-to-8) #t (game-secrets)))
+    (((speedrun-category desert-bbush-get-to-9))
+      (start-individual-level-run! this (game-task desert-bbush-get-to-9) #t (game-secrets)))
+    (((speedrun-category desert-bbush-get-to-11))
+      (start-individual-level-run! this (game-task desert-bbush-get-to-11) #t (game-secrets)))
+    (((speedrun-category desert-bbush-get-to-12))
+      (start-individual-level-run! this (game-task desert-bbush-get-to-12) #t (game-secrets)))
+    (((speedrun-category desert-bbush-get-to-14))
+      (start-individual-level-run! this (game-task desert-bbush-get-to-14) #t (game-secrets)))
+    (((speedrun-category desert-bbush-get-to-16))
+      (start-individual-level-run! this (game-task desert-bbush-get-to-16) #t (game-secrets)))
+    (((speedrun-category desert-bbush-get-to-17))
+      (start-individual-level-run! this (game-task desert-bbush-get-to-17) #t (game-secrets)))
+    (((speedrun-category wascity-bbush-get-to-18))
+      (start-individual-level-run! this (game-task wascity-bbush-get-to-18) #t (game-secrets)))
+    (((speedrun-category desert-bbush-get-to-19))
+      (start-individual-level-run! this (game-task desert-bbush-get-to-19) #t (game-secrets)))
+    (((speedrun-category wascity-bbush-get-to-20))
+      (start-individual-level-run! this (game-task wascity-bbush-get-to-20) #t (game-secrets)))
+    (((speedrun-category wascity-bbush-get-to-21))
+      (start-individual-level-run! this (game-task wascity-bbush-get-to-21) #t (game-secrets)))
+    (((speedrun-category wascity-bbush-get-to-22))
+      (start-individual-level-run! this (game-task wascity-bbush-get-to-22) #t (game-secrets)))
+    (((speedrun-category wascity-bbush-get-to-23))
+      (start-individual-level-run! this (game-task wascity-bbush-get-to-23) #t (game-secrets)))
+    (((speedrun-category wascity-bbush-get-to-24))
+      (start-individual-level-run! this (game-task wascity-bbush-get-to-24) #t (game-secrets)))
+    (((speedrun-category wascity-bbush-get-to-25))
+      (start-individual-level-run! this (game-task wascity-bbush-get-to-25) #t (game-secrets)))
+    (((speedrun-category city-bbush-get-to-26))
+      (start-individual-level-run! this (game-task city-bbush-get-to-26) #t (game-secrets)))
+    (((speedrun-category city-bbush-get-to-27))
+      (start-individual-level-run! this (game-task city-bbush-get-to-27) #t (game-secrets)))
+    (((speedrun-category city-bbush-get-to-28))
+      (start-individual-level-run! this (game-task city-bbush-get-to-28) #t (game-secrets)))
+    (((speedrun-category city-bbush-get-to-29))
+      (start-individual-level-run! this (game-task city-bbush-get-to-29) #t (game-secrets)))
+    (((speedrun-category city-bbush-get-to-30))
+      (start-individual-level-run! this (game-task city-bbush-get-to-30) #t (game-secrets)))
+    (((speedrun-category city-bbush-get-to-31))
+      (start-individual-level-run! this (game-task city-bbush-get-to-31) #t (game-secrets)))
+    (((speedrun-category city-bbush-get-to-32))
+      (start-individual-level-run! this (game-task city-bbush-get-to-32) #t (game-secrets)))
+    (((speedrun-category city-bbush-get-to-33))
+      (start-individual-level-run! this (game-task city-bbush-get-to-33) #t (game-secrets)))
+    (((speedrun-category city-bbush-get-to-34))
+      (start-individual-level-run! this (game-task city-bbush-get-to-34) #t (game-secrets)))
+    (((speedrun-category city-bbush-get-to-35))
+      (start-individual-level-run! this (game-task city-bbush-get-to-35) #t (game-secrets)))
+    (((speedrun-category city-bbush-get-to-36))
+      (start-individual-level-run! this (game-task city-bbush-get-to-36) #t (game-secrets)))
+    (((speedrun-category city-bbush-get-to-37))
+      (start-individual-level-run! this (game-task city-bbush-get-to-37) #t (game-secrets)))
+    (((speedrun-category city-bbush-get-to-38))
+      (start-individual-level-run! this (game-task city-bbush-get-to-38) #t (game-secrets)))
+    (((speedrun-category city-bbush-get-to-39))
+      (start-individual-level-run! this (game-task city-bbush-get-to-39) #t (game-secrets)))
+    (((speedrun-category city-bbush-get-to-40))
+      (start-individual-level-run! this (game-task city-bbush-get-to-40) #t (game-secrets)))
+    (((speedrun-category city-bbush-get-to-41))
+      (start-individual-level-run! this (game-task city-bbush-get-to-41) #t (game-secrets)))
+    (((speedrun-category city-bbush-get-to-42))
+      (start-individual-level-run! this (game-task city-bbush-get-to-42) #t (game-secrets)))
+    (((speedrun-category city-bbush-get-to-43))
+      (start-individual-level-run! this (game-task city-bbush-get-to-43) #t (game-secrets)))
+    (((speedrun-category city-bbush-get-to-44))
+      (start-individual-level-run! this (game-task city-bbush-get-to-44) #t (game-secrets)))
+    (((speedrun-category desert-bbush-ring-1))
+      (start-individual-level-run! this (game-task desert-bbush-ring-1) #t (game-secrets)))
+    (((speedrun-category desert-bbush-ring-2))
+      (start-individual-level-run! this (game-task desert-bbush-ring-2) #t (game-secrets)))
+    (((speedrun-category wascity-bbush-ring-3))
+      (start-individual-level-run! this (game-task wascity-bbush-ring-3) #t (game-secrets)))
+    (((speedrun-category wascity-bbush-ring-4))
+      (start-individual-level-run! this (game-task wascity-bbush-ring-4) #t (game-secrets)))
+    (((speedrun-category city-bbush-ring-5))
+      (start-individual-level-run! this (game-task city-bbush-ring-5) #t (game-secrets)))
+    (((speedrun-category city-bbush-ring-6))
+      (start-individual-level-run! this (game-task city-bbush-ring-6) #t (game-secrets)))
+    (((speedrun-category desert-bbush-egg-spider-1))
+      (start-individual-level-run! this (game-task desert-bbush-egg-spider-1) #t (game-secrets)))
+    (((speedrun-category desert-bbush-spirit-chase-1))
+      (start-individual-level-run! this (game-task desert-bbush-spirit-chase-1) #t (game-secrets)))
+    (((speedrun-category wascity-bbush-spirit-chase-2))
+      (start-individual-level-run! this (game-task wascity-bbush-spirit-chase-2) #t (game-secrets)))
+    (((speedrun-category city-bbush-spirit-chase-3))
+      (start-individual-level-run! this (game-task city-bbush-spirit-chase-3) #t (game-secrets)))
+    (((speedrun-category desert-bbush-timer-chase-1))
+      (start-individual-level-run! this (game-task desert-bbush-timer-chase-1) #t (game-secrets)))
+    (((speedrun-category wascity-bbush-timer-chase-2))
+      (start-individual-level-run! this (game-task wascity-bbush-timer-chase-2) #t (game-secrets)))
+    (((speedrun-category desert-bbush-air-time))
+      (start-individual-level-run! this (game-task desert-bbush-air-time) #t (game-secrets)))
+    (((speedrun-category desert-bbush-total-air-time))
+      (start-individual-level-run! this (game-task desert-bbush-total-air-time) #t (game-secrets)))
+    (((speedrun-category desert-bbush-jump-distance))
+      (start-individual-level-run! this (game-task desert-bbush-jump-distance) #t (game-secrets)))
+    (((speedrun-category desert-bbush-total-jump-distance))
+      (start-individual-level-run! this (game-task desert-bbush-total-jump-distance) #t (game-secrets)))
+    (((speedrun-category desert-bbush-roll-count))
+      (start-individual-level-run! this (game-task desert-bbush-roll-count) #t (game-secrets)))
+    (((speedrun-category desert-bbush-time-trial-1))
+      (start-individual-level-run! this (game-task desert-bbush-time-trial-1) #t (game-secrets)))
+    (((speedrun-category desert-bbush-rally))
+      (start-individual-level-run! this (game-task desert-bbush-rally) #t (game-secrets)))
+    (((speedrun-category city-bbush-port-attack))
+      (start-individual-level-run! this (game-task city-bbush-port-attack) #t (game-secrets)))
+    (((speedrun-category desert-rescue-bbush))
+      (start-individual-level-run! this (game-task desert-rescue-bbush) #t (game-secrets)))
+    (((speedrun-category city-jetboard-bbush))
+      (start-individual-level-run! this (game-task city-jetboard-bbush) #t (game-secrets)))
+    (((speedrun-category desert-bbush-destroy-interceptors))
+      (start-individual-level-run! this (game-task desert-bbush-destroy-interceptors) #t (game-secrets)))
+    (((speedrun-category wascity-pre-game-2))
+      (start-individual-level-run! this (game-task wascity-pre-game-2) #t (game-secrets)))
+    (((speedrun-category wascity-gungame-2))
+      (start-individual-level-run! this (game-task wascity-gungame-2) #t (game-secrets)))
+    (((speedrun-category city-power-game-2))
+      (start-individual-level-run! this (game-task city-power-game-2) #t (game-secrets)))
+    )
   (if (!= -1 (-> *game-info* auto-save-which)) (set! (-> *setting-control* user-default auto-save) #t)))
 
 (defmethod enforce-settings! ((this speedrun-info))
@@ -647,6 +1015,674 @@
                       :is-toggled?
                       (lambda ()
                         (= (-> *speedrun-info* category) (speedrun-category all-cheats-allowed))))))
+       (new 'static 
+            'popup-menu-submenu
+            :label "Individual Level Select"
+            :entries 
+            (new 'static
+                 'boxed-array 
+                 :type popup-menu-entry
+                (new 'static 'popup-menu-submenu :label "Act 1"
+                  :entries (new 'static 'boxed-array :type popup-menu-entry 
+                    (new 'static 'popup-menu-flag :label "Complete Arena Training Course"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category arena-training-1)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category arena-training-1)))))
+                    (new 'static 'popup-menu-flag :label "Earn 1st War Amulet"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category arena-fight-1)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category arena-fight-1)))))
+                    (new 'static 'popup-menu-flag :label "Catch Kanga-Rats"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category wascity-chase)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category wascity-chase)))))
+                    (new 'static 'popup-menu-flag :label "Unlock Satellite"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category wascity-pre-game)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category wascity-pre-game)))))
+                    (new 'static 'popup-menu-flag :label "Learn to Drive a Vehicle"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-turtle-training)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category desert-turtle-training)))))
+                    (new 'static 'popup-menu-flag :label "Beat Kleiver in Desert Race"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-course-race)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category desert-course-race)))))
+                    (new 'static 'popup-menu-flag :label "Race For Artifacts"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-artifact-race-1)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category desert-artifact-race-1)))))
+                    (new 'static 'popup-menu-flag :label "Beat Monks in Leaper Race"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category wascity-leaper-race)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category wascity-leaper-race)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Metal Head Beasts"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-hover)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category desert-hover)))))
+                    (new 'static 'popup-menu-flag :label "Earn 2nd War Amulet"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category arena-fight-2)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category arena-fight-2)))))
+                    (new 'static 'popup-menu-flag :label "Corral Wild Leapers"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-catch-lizards)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category desert-catch-lizards)))))
+                    (new 'static 'popup-menu-flag :label "Rescue Wastelanders"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-rescue)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category desert-rescue)))))
+                    (new 'static 'popup-menu-flag :label "Beat Turret Challenge"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category wascity-gungame)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category wascity-gungame)))))
+                    (new 'static 'popup-menu-flag :label "Defeat Marauders in Arena"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category arena-fight-3)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category arena-fight-3)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Eggs in Nest"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category nest-eggs)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category nest-eggs)))))
+                    (new 'static 'popup-menu-flag :label "Climb Monk Temple Tower"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category temple-climb)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category temple-climb)))))
+                    (new 'static 'popup-menu-flag :label "Glide to Volcano"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-glide)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category desert-glide)))))
+                    (new 'static 'popup-menu-flag :label "Find Satellite in Volcano"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category volcano-darkeco)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category volcano-darkeco)))))
+                    (new 'static 'popup-menu-flag :label "Find Oracle in Monk Temple"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category temple-oracle)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category temple-oracle)))))
+                    (new 'static 'popup-menu-flag :label "Defend Ashelin at Oasis"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-oasis-defense)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category desert-oasis-defense)))))
+                    (new 'static 'popup-menu-flag :label "Complete Monk Temple Tests"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category temple-tests)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category temple-tests)))))
+                    (new 'static 'popup-menu-flag :label "Travel Through Catacomb Subrails"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category comb-travel)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category comb-travel)))))
+                    (new 'static 'popup-menu-flag :label "Explore Eco Mine"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category mine-explore)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category mine-explore)))))
+                    (new 'static 'popup-menu-flag :label "Escort Bomb Train"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category mine-blow)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category mine-blow)))))
+                    (new 'static 'popup-menu-flag :label "Defeat Veger's Precursor Robot"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category mine-boss)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category mine-boss)))))
+                    )
+                  )
+                (new 'static 'popup-menu-submenu :label "Act 2"
+                  :entries (new 'static 'boxed-array :type popup-menu-entry 
+                    (new 'static 'popup-menu-flag :label "Reach Port via Sewer"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category sewer-met-hum)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category sewer-met-hum)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Incoming Blast Bots"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-port-fight)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category city-port-fight)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Barrier With Missile"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-port-attack)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category city-port-attack)))))
+                    (new 'static 'popup-menu-flag :label "Beat Gun Course 1"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-gun-course-1)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category city-gun-course-1)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Sniper Cannons"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-sniper-fight)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category city-sniper-fight)))))
+                    (new 'static 'popup-menu-flag :label "Reach Metal Head Area via Sewer"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category sewer-kg-met)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category sewer-kg-met)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Dark Eco Tanks"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-destroy-darkeco)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category city-destroy-darkeco)))))
+                    (new 'static 'popup-menu-flag :label "Kill Dark Plants in Forest"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category forest-kill-plants)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category forest-kill-plants)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Eco Grid With Jinx"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-destroy-grid)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category city-destroy-grid)))))
+                    (new 'static 'popup-menu-flag :label "Hijack Eco Vehicle"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-hijack-vehicle)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category city-hijack-vehicle)))))
+                    (new 'static 'popup-menu-flag :label "Defend Port From Attack"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-port-assault)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category city-port-assault)))))
+                    (new 'static 'popup-menu-flag :label "Beat Gun Course 2"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-gun-course-2)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category city-gun-course-2)))))
+                    (new 'static 'popup-menu-flag :label "Break Barrier with Blast Bot"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-blow-barricade)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category city-blow-barricade)))))
+                    (new 'static 'popup-menu-flag :label "Defend HQ From Attack"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-protect-hq)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category city-protect-hq)))))
+                    (new 'static 'popup-menu-flag :label "Find Switch in Sewers"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category sewer-hum-kg)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category sewer-hum-kg)))))
+                    (new 'static 'popup-menu-flag :label "Find Cypher In Eco Grid"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-power-game)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category city-power-game)))))
+                    (new 'static 'popup-menu-flag :label "Race For More Artifacts"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-artifact-race-2)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category desert-artifact-race-2)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Metal-pedes in Nest"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category nest-hunt)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category nest-hunt)))))
+                    (new 'static 'popup-menu-flag :label "Chase Down Metal Head Beasts"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-beast-battle)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category desert-beast-battle)))))
+                    (new 'static 'popup-menu-flag :label "Defend Spargus' Front Gate"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-jump-mission)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category desert-jump-mission)))))
+                    (new 'static 'popup-menu-flag :label "Take Out Marauder Stronghold"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-chase-marauders)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category desert-chase-marauders)))))
+                    (new 'static 'popup-menu-flag :label "Beat Pillar Ring Challenges"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category forest-ring-chase)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category forest-ring-chase)))))
+                    (new 'static 'popup-menu-flag :label "Destroy War Factory Defenses"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category factory-sky-battle)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category factory-sky-battle)))))
+                    (new 'static 'popup-menu-flag :label "Explore War Factory"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category factory-assault)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category factory-assault)))))
+                    (new 'static 'popup-menu-flag :label "Beat Cyber-Errol Boss"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category factory-boss)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category factory-boss)))))
+                    )
+                  )
+                (new 'static 'popup-menu-submenu :label "Act 3"
+                  :entries (new 'static 'boxed-array :type popup-menu-entry 
+                    (new 'static 'popup-menu-flag :label "Rescue Seem at Temple"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category temple-defend)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category temple-defend)))))
+                    (new 'static 'popup-menu-flag :label "Defend Spargus From Attack"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category wascity-defend)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category wascity-defend)))))
+                    (new 'static 'popup-menu-flag :label "Activate Astro-Viewer in Forest"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category forest-turn-on-machine)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category forest-turn-on-machine)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Dark Ship Shield"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category precursor-tour)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category precursor-tour)))))
+                    (new 'static 'popup-menu-flag :label "Blow Open Tower Door"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-blow-tower)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category city-blow-tower)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Metal Head Tower"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category tower-destroy)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category tower-destroy)))))
+                    (new 'static 'popup-menu-flag :label "Reach Catacombs via Palace Ruins"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category palace-ruins-patrol)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category palace-ruins-patrol)))))
+                    (new 'static 'popup-menu-flag :label "Reach Catacombs via Palace Ruins (w/ Side Mission)" 
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category palace-ruins-patrol-w-bbush)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category palace-ruins-patrol-w-bbush)))))
+                    (new 'static 'popup-menu-flag :label "Break Through Ruins"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category palace-ruins-attack)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category palace-ruins-attack)))))
+                    (new 'static 'popup-menu-flag :label "Break Through Ruins (w/ Side Mission)" 
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category palace-ruins-attack-w-bbush)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category palace-ruins-attack-w-bbush)))))
+                    (new 'static 'popup-menu-flag :label "Reach Precursor Core"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category comb-wild-ride)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category comb-wild-ride)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Dark Ship"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category precursor-destroy-ship)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category precursor-destroy-ship)))))
+                    (new 'static 'popup-menu-flag :label "Terraformer"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category terraformer)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category terraformer)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Final Boss"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-final-boss)))
+                      :is-toggled? (lambda () (and (not *il-hero-mode?*) (= (-> *speedrun-info* category) (speedrun-category desert-final-boss)))))
+                    )
+                  )
+                (new 'static 'popup-menu-submenu :label "Act 1 Hero Mode"
+                  :entries (new 'static 'boxed-array :type popup-menu-entry 
+                    (new 'static 'popup-menu-flag :label "Complete Arena Training Course"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category arena-training-1)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category arena-training-1)))))
+                    (new 'static 'popup-menu-flag :label "Earn 1st War Amulet"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category arena-fight-1)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category arena-fight-1)))))
+                    (new 'static 'popup-menu-flag :label "Catch Kanga-Rats"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category wascity-chase)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category wascity-chase)))))
+                    (new 'static 'popup-menu-flag :label "Unlock Satellite"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category wascity-pre-game)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category wascity-pre-game)))))
+                    (new 'static 'popup-menu-flag :label "Learn to Drive a Vehicle"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-turtle-training)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category desert-turtle-training)))))
+                    (new 'static 'popup-menu-flag :label "Beat Kleiver in Desert Race"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-course-race)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category desert-course-race)))))
+                    (new 'static 'popup-menu-flag :label "Race For Artifacts"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-artifact-race-1)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category desert-artifact-race-1)))))
+                    (new 'static 'popup-menu-flag :label "Beat Monks in Leaper Race"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category wascity-leaper-race)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category wascity-leaper-race)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Metal Head Beasts"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-hover)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category desert-hover)))))
+                    (new 'static 'popup-menu-flag :label "Earn 2nd War Amulet"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category arena-fight-2)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category arena-fight-2)))))
+                    (new 'static 'popup-menu-flag :label "Corral Wild Leapers"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-catch-lizards)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category desert-catch-lizards)))))
+                    (new 'static 'popup-menu-flag :label "Rescue Wastelanders"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-rescue)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category desert-rescue)))))
+                    (new 'static 'popup-menu-flag :label "Beat Turret Challenge"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category wascity-gungame)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category wascity-gungame)))))
+                    (new 'static 'popup-menu-flag :label "Defeat Marauders in Arena"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category arena-fight-3)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category arena-fight-3)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Eggs in Nest"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category nest-eggs)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category nest-eggs)))))
+                    (new 'static 'popup-menu-flag :label "Climb Monk Temple Tower"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category temple-climb)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category temple-climb)))))
+                    (new 'static 'popup-menu-flag :label "Glide to Volcano"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-glide)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category desert-glide)))))
+                    (new 'static 'popup-menu-flag :label "Find Satellite in Volcano"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category volcano-darkeco)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category volcano-darkeco)))))
+                    (new 'static 'popup-menu-flag :label "Find Oracle in Monk Temple"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category temple-oracle)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category temple-oracle)))))
+                    (new 'static 'popup-menu-flag :label "Defend Ashelin at Oasis"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-oasis-defense)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category desert-oasis-defense)))))
+                    (new 'static 'popup-menu-flag :label "Complete Monk Temple Tests"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category temple-tests)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category temple-tests)))))
+                    (new 'static 'popup-menu-flag :label "Travel Through Catacomb Subrails"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category comb-travel)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category comb-travel)))))
+                    (new 'static 'popup-menu-flag :label "Explore Eco Mine"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category mine-explore)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category mine-explore)))))
+                    (new 'static 'popup-menu-flag :label "Escort Bomb Train"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category mine-blow)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category mine-blow)))))
+                    (new 'static 'popup-menu-flag :label "Defeat Veger's Precursor Robot"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category mine-boss)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category mine-boss)))))
+                    )
+                  )
+                (new 'static 'popup-menu-submenu :label "Act 2 Hero Mode"
+                  :entries (new 'static 'boxed-array :type popup-menu-entry 
+                    (new 'static 'popup-menu-flag :label "Reach Port via Sewer"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category sewer-met-hum)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category sewer-met-hum)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Incoming Blast Bots"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-port-fight)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category city-port-fight)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Barrier With Missile"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-port-attack)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category city-port-attack)))))
+                    (new 'static 'popup-menu-flag :label "Beat Gun Course 1"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-gun-course-1)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category city-gun-course-1)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Sniper Cannons"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-sniper-fight)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category city-sniper-fight)))))
+                    (new 'static 'popup-menu-flag :label "Reach Metal Head Area via Sewer"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category sewer-kg-met)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category sewer-kg-met)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Dark Eco Tanks"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-destroy-darkeco)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category city-destroy-darkeco)))))
+                    (new 'static 'popup-menu-flag :label "Kill Dark Plants in Forest"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category forest-kill-plants)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category forest-kill-plants)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Eco Grid With Jinx"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-destroy-grid)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category city-destroy-grid)))))
+                    (new 'static 'popup-menu-flag :label "Hijack Eco Vehicle"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-hijack-vehicle)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category city-hijack-vehicle)))))
+                    (new 'static 'popup-menu-flag :label "Defend Port From Attack"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-port-assault)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category city-port-assault)))))
+                    (new 'static 'popup-menu-flag :label "Beat Gun Course 2"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-gun-course-2)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category city-gun-course-2)))))
+                    (new 'static 'popup-menu-flag :label "Break Barrier with Blast Bot"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-blow-barricade)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category city-blow-barricade)))))
+                    (new 'static 'popup-menu-flag :label "Defend HQ From Attack"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-protect-hq)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category city-protect-hq)))))
+                    (new 'static 'popup-menu-flag :label "Find Switch in Sewers"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category sewer-hum-kg)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category sewer-hum-kg)))))
+                    (new 'static 'popup-menu-flag :label "Find Cypher In Eco Grid"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-power-game)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category city-power-game)))))
+                    (new 'static 'popup-menu-flag :label "Race For More Artifacts"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-artifact-race-2)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category desert-artifact-race-2)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Metal-pedes in Nest"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category nest-hunt)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category nest-hunt)))))
+                    (new 'static 'popup-menu-flag :label "Chase Down Metal Head Beasts"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-beast-battle)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category desert-beast-battle)))))
+                    (new 'static 'popup-menu-flag :label "Defend Spargus' Front Gate"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-jump-mission)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category desert-jump-mission)))))
+                    (new 'static 'popup-menu-flag :label "Take Out Marauder Stronghold"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-chase-marauders)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category desert-chase-marauders)))))
+                    (new 'static 'popup-menu-flag :label "Beat Pillar Ring Challenges"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category forest-ring-chase)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category forest-ring-chase)))))
+                    (new 'static 'popup-menu-flag :label "Destroy War Factory Defenses"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category factory-sky-battle)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category factory-sky-battle)))))
+                    (new 'static 'popup-menu-flag :label "Explore War Factory"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category factory-assault)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category factory-assault)))))
+                    (new 'static 'popup-menu-flag :label "Beat Cyber-Errol Boss"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category factory-boss)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category factory-boss)))))
+                    )
+                  )
+                (new 'static 'popup-menu-submenu :label "Act 3 Hero Mode"
+                  :entries (new 'static 'boxed-array :type popup-menu-entry 
+                    (new 'static 'popup-menu-flag :label "Rescue Seem at Temple"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category temple-defend)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category temple-defend)))))
+                    (new 'static 'popup-menu-flag :label "Defend Spargus From Attack"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category wascity-defend)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category wascity-defend)))))
+                    (new 'static 'popup-menu-flag :label "Activate Astro-Viewer in Forest"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category forest-turn-on-machine)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category forest-turn-on-machine)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Dark Ship Shield"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category precursor-tour)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category precursor-tour)))))
+                    (new 'static 'popup-menu-flag :label "Blow Open Tower Door"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-blow-tower)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category city-blow-tower)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Metal Head Tower"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category tower-destroy)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category tower-destroy)))))
+                    (new 'static 'popup-menu-flag :label "Reach Catacombs via Palace Ruins"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category palace-ruins-patrol)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category palace-ruins-patrol)))))
+                    (new 'static 'popup-menu-flag :label "Reach Catacombs via Palace Ruins (w/ Side Mission)" 
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category palace-ruins-patrol-w-bbush)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category palace-ruins-patrol-w-bbush)))))
+                    (new 'static 'popup-menu-flag :label "Break Through Ruins"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category palace-ruins-attack)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category palace-ruins-attack)))))
+                    (new 'static 'popup-menu-flag :label "Break Through Ruins (w/ Side Mission)" 
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category palace-ruins-attack-w-bbush)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category palace-ruins-attack-w-bbush)))))
+                    (new 'static 'popup-menu-flag :label "Reach Precursor Core"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category comb-wild-ride)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category comb-wild-ride)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Dark Ship"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category precursor-destroy-ship)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category precursor-destroy-ship)))))
+                    (new 'static 'popup-menu-flag :label "Terraformer"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category terraformer)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category terraformer)))))
+                    (new 'static 'popup-menu-flag :label "Destroy Final Boss"
+                      :on-confirm (lambda () (true! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-final-boss)))
+                      :is-toggled? (lambda () (and *il-hero-mode?* (= (-> *speedrun-info* category) (speedrun-category desert-final-boss)))))
+                    )
+                  )
+                (new 'static 'popup-menu-submenu :label "Side Missions - Spargus"
+                  :entries (new 'static 'boxed-array :type popup-menu-entry 
+                    (new 'static 'popup-menu-flag :label "Orb Search 18 (Spargus E)"
+                      :on-confirm (lambda () (set-category! *speedrun-info* (speedrun-category wascity-bbush-get-to-18)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category wascity-bbush-get-to-18))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 19 (Spargus E)"
+                      :on-confirm (lambda () (set-category! *speedrun-info* (speedrun-category desert-bbush-get-to-19)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-get-to-19))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 20 (Spargus E)"
+                      :on-confirm (lambda () (set-category! *speedrun-info* (speedrun-category wascity-bbush-get-to-20)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category wascity-bbush-get-to-20))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 21 (Spargus E)"
+                      :on-confirm (lambda () (set-category! *speedrun-info* (speedrun-category wascity-bbush-get-to-21)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category wascity-bbush-get-to-21))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 22 (Spargus W)"
+                      :on-confirm (lambda () (set-category! *speedrun-info* (speedrun-category wascity-bbush-get-to-22)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category wascity-bbush-get-to-22))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 23 (Spargus W)"
+                      :on-confirm (lambda () (set-category! *speedrun-info* (speedrun-category wascity-bbush-get-to-23)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category wascity-bbush-get-to-23))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 24 (Spargus W)"
+                      :on-confirm (lambda () (set-category! *speedrun-info* (speedrun-category wascity-bbush-get-to-24)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category wascity-bbush-get-to-24))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 25 (Spargus W)"
+                      :on-confirm (lambda () (set-category! *speedrun-info* (speedrun-category wascity-bbush-get-to-25)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category wascity-bbush-get-to-25))))
+                    (new 'static 'popup-menu-flag :label "Ring Race 3 (Spargus W)"
+                      :on-confirm (lambda () (set-category! *speedrun-info* (speedrun-category wascity-bbush-ring-3)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category wascity-bbush-ring-3))))
+                    (new 'static 'popup-menu-flag :label "Ring Race 4 (Spargus E)"
+                      :on-confirm (lambda () (set-category! *speedrun-info* (speedrun-category wascity-bbush-ring-4)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category wascity-bbush-ring-4))))
+                    (new 'static 'popup-menu-flag :label "Spirit Chase 2 (Spargus)"
+                      :on-confirm (lambda () (set-category! *speedrun-info* (speedrun-category wascity-bbush-spirit-chase-2)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category wascity-bbush-spirit-chase-2))))
+                    (new 'static 'popup-menu-flag :label "Timer Race 2 (Spargus)"
+                      :on-confirm (lambda () (set-category! *speedrun-info* (speedrun-category wascity-bbush-timer-chase-2)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category wascity-bbush-timer-chase-2))))
+                    (new 'static 'popup-menu-flag :label "Turret Challenge (Gold)"
+                      :on-confirm (lambda () (set-category! *speedrun-info* (speedrun-category wascity-gungame-2)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category wascity-gungame-2))))
+                    )
+                  )
+                (new 'static 'popup-menu-submenu :label "Side Missions - Wasteland"
+                  :entries (new 'static 'boxed-array :type popup-menu-entry
+                    ;; let you choose the active vehicle for wasteland side missions
+                    (new 'static 'popup-menu-submenu :label "Set Wasteland Vehicle"
+                      :entries (new 'static 'boxed-array :type popup-menu-entry
+                        (new 'static 'popup-menu-flag :label "On Foot"
+                          :on-confirm (lambda () (set! (-> *speedrun-info* override-vehicle) (vehicle-type vt27)))
+                          :is-toggled? (lambda () (= (-> *speedrun-info* override-vehicle) (vehicle-type vt27))))
+                        (new 'static 'popup-menu-flag :label "Tough Puppy"
+                          :on-confirm (lambda () (set! (-> *speedrun-info* override-vehicle) (vehicle-type v-turtle)))
+                          :is-toggled? (lambda () (= (-> *speedrun-info* override-vehicle) (vehicle-type v-turtle))))
+                        (new 'static 'popup-menu-flag :label "Sand Shark"
+                          :on-confirm (lambda () (set! (-> *speedrun-info* override-vehicle) (vehicle-type v-snake)))
+                          :is-toggled? (lambda () (= (-> *speedrun-info* override-vehicle) (vehicle-type v-snake))))
+                        (new 'static 'popup-menu-flag :label "Dune Hopper"
+                          :on-confirm (lambda () (set! (-> *speedrun-info* override-vehicle) (vehicle-type v-toad)))
+                          :is-toggled? (lambda () (= (-> *speedrun-info* override-vehicle) (vehicle-type v-toad))))
+                        (new 'static 'popup-menu-flag :label "Gila Stomper"
+                          :on-confirm (lambda () (set! (-> *speedrun-info* override-vehicle) (vehicle-type v-scorpion)))
+                          :is-toggled? (lambda () (= (-> *speedrun-info* override-vehicle) (vehicle-type v-scorpion))))
+                        (new 'static 'popup-menu-flag :label "Slam Dozer"
+                          :on-confirm (lambda () (set! (-> *speedrun-info* override-vehicle) (vehicle-type v-rhino)))
+                          :is-toggled? (lambda () (= (-> *speedrun-info* override-vehicle) (vehicle-type v-rhino))))
+                        (new 'static 'popup-menu-flag :label "Heat Seeker"
+                          :on-confirm (lambda () (set! (-> *speedrun-info* override-vehicle) (vehicle-type v-fox)))
+                          :is-toggled? (lambda () (= (-> *speedrun-info* override-vehicle) (vehicle-type v-fox))))
+                        (new 'static 'popup-menu-flag :label "Dust Demon"
+                          :on-confirm (lambda () (set! (-> *speedrun-info* override-vehicle) (vehicle-type v-mirage)))
+                          :is-toggled? (lambda () (= (-> *speedrun-info* override-vehicle) (vehicle-type v-mirage))))
+                        (new 'static 'popup-menu-flag :label "Desert Screamer"
+                          :on-confirm (lambda () (set! (-> *speedrun-info* override-vehicle) (vehicle-type v-x-ride)))
+                          :is-toggled? (lambda () (= (-> *speedrun-info* override-vehicle) (vehicle-type v-x-ride))))
+                        (new 'static 'popup-menu-flag :label "Marauder"
+                          :on-confirm (lambda () (set! (-> *speedrun-info* override-vehicle) (vehicle-type v-marauder)))
+                          :is-toggled? (lambda () (= (-> *speedrun-info* override-vehicle) (vehicle-type v-marauder))))
+                        (new 'static 'popup-menu-flag :label "Factory Car"
+                          :on-confirm (lambda () (set! (-> *speedrun-info* override-vehicle) (vehicle-type v-faccar)))
+                          :is-toggled? (lambda () (= (-> *speedrun-info* override-vehicle) (vehicle-type v-faccar))))
+                        )
+                      )
+                    (new 'static 'popup-menu-flag :label "Orb Search 1 (Wasteland NE)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-get-to-1)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-get-to-1))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 2 (Wasteland W)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-get-to-2)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-get-to-2))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 3 (Wasteland NW)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-get-to-3)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-get-to-3))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 4 (Wasteland SE)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-get-to-4)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-get-to-4))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 5 (Wasteland SE)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-get-to-5)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-get-to-5))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 6 (Wasteland W)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-get-to-6)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-get-to-6))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 7 (Wasteland SW)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-get-to-7)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-get-to-7))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 8 (Wasteland NE)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-get-to-8)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-get-to-8))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 9 (Wasteland N)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-get-to-9)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-get-to-9))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 11 (Wasteland SE)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-get-to-11)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-get-to-11))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 12 (Wasteland E)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-get-to-12)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-get-to-12))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 14 (Wasteland SW)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-get-to-14)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-get-to-14))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 16 (Wasteland E)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-get-to-16)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-get-to-16))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 17 (Wasteland NE)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-get-to-17)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-get-to-17))))
+                    (new 'static 'popup-menu-flag :label "Ring Race 1 (Wasteland SE)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-ring-1)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-ring-1))))
+                    (new 'static 'popup-menu-flag :label "Ring Race 2 (Wasteland SW)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-ring-2)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-ring-2))))
+                    (new 'static 'popup-menu-flag :label "Pod Spider Hunt"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-egg-spider-1)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-egg-spider-1))))
+                    (new 'static 'popup-menu-flag :label "Spirit Chase 1 (Wasteland)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-spirit-chase-1)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-spirit-chase-1))))
+                    (new 'static 'popup-menu-flag :label "Timer Race 1 (Wasteland)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-timer-chase-1)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-timer-chase-1))))
+                    (new 'static 'popup-menu-flag :label "Wasteland Racetrack Time Trial"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-time-trial-1)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-time-trial-1))))
+                    (new 'static 'popup-menu-flag :label "Wasteland Rally"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-rally)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-rally))))
+                    (new 'static 'popup-menu-flag :label "Rescue More Wastelanders"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-rescue-bbush)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-rescue-bbush))))
+                    (new 'static 'popup-menu-flag :label "Single Hang Time (Gold)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-air-time)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-air-time))))
+                    (new 'static 'popup-menu-flag :label "Total Hang Time (Gold)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-total-air-time)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-total-air-time))))
+                    (new 'static 'popup-menu-flag :label "Single Distance (Gold)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-jump-distance)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-jump-distance))))
+                    (new 'static 'popup-menu-flag :label "Total Distance (Gold)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-total-jump-distance)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-total-jump-distance))))
+                    (new 'static 'popup-menu-flag :label "Roll Challenge (Gold)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-roll-count)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-roll-count))))
+                    (new 'static 'popup-menu-flag :label "Destroy Marauders (Gold)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category desert-bbush-destroy-interceptors)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category desert-bbush-destroy-interceptors))))
+                    (new 'static 'popup-menu-flag :label "Satellite (Gold)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category wascity-pre-game-2)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category wascity-pre-game-2))))
+                    )
+                  )
+                (new 'static 'popup-menu-submenu :label "Side Missions - Haven"
+                  :entries (new 'static 'boxed-array :type popup-menu-entry 
+                    (new 'static 'popup-menu-flag :label "Orb Search 26 (Main Town Ruins)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-get-to-26)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-get-to-26))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 27 (New Haven S)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-get-to-27)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-get-to-27))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 28 (Main Town Ruins)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-get-to-28)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-get-to-28))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 29 (Main Town Ruins)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-get-to-29)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-get-to-29))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 30 (Main Town Ruins)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-get-to-30)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-get-to-30))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 31 (New Haven S)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-get-to-31)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-get-to-31))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 32 (New Haven N)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-get-to-32)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-get-to-32))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 33 (New Haven N)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-get-to-33)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-get-to-33))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 34 (Slums)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-get-to-34)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-get-to-34))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 35 (Slums)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-get-to-35)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-get-to-35))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 36 (Industrial N)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-get-to-36)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-get-to-36))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 37 (Industrial N)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-get-to-37)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-get-to-37))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 38 (Industrial S)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-get-to-38)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-get-to-38))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 39 (Industrial S)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-get-to-39)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-get-to-39))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 40 (Industrial S)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-get-to-40)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-get-to-40))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 41 (Port)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-get-to-41)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-get-to-41))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 42 (Port)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-get-to-42)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-get-to-42))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 43 (Port)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-get-to-43)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-get-to-43))))
+                    (new 'static 'popup-menu-flag :label "Orb Search 44 (Port)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-get-to-44)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-get-to-44))))
+                    (new 'static 'popup-menu-flag :label "Ring Race 5 (New Haven S)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-ring-5)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-ring-5))))
+                    (new 'static 'popup-menu-flag :label "Ring Race 6 (Industrial S)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-ring-6)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-ring-6))))
+                    (new 'static 'popup-menu-flag :label "Spirit Chase 3 (Slums)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-spirit-chase-3)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-spirit-chase-3))))
+                    (new 'static 'popup-menu-flag :label "Port Missile Challenge"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-bbush-port-attack)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-bbush-port-attack))))
+                    (new 'static 'popup-menu-flag :label "JET-Board Challenge (Gold)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-jetboard-bbush)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-jetboard-bbush))))
+                    (new 'static 'popup-menu-flag :label "Eco Grid (Gold)"
+                      :on-confirm (lambda () (false! *il-hero-mode?*) (set-category! *speedrun-info* (speedrun-category city-power-game-2)))
+                      :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category city-power-game-2))))
+                    )
+                  )
+              )
+        )
        (new 'static
             'popup-menu-submenu
             :label "Select Secrets"

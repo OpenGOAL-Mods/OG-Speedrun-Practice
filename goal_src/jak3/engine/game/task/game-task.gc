@@ -680,11 +680,11 @@
           (new 'static 'game-task-info
             :name "desert-final-boss"
             :text-name (text-id progress-missions-desert-final-boss)
-            :pre-play-node (game-task-node desert-final-boss-introduction)
-            :kiosk-play-node (game-task-node desert-final-boss-walker)
+            :pre-play-node (game-task-node desert-final-boss-climb)
+            :kiosk-play-node (game-task-node desert-final-boss-climb)
             :pre-play-continue #f
-            :play-node (game-task-node desert-final-boss-walker)
-            :play-continue "desertb-final-boss-start"
+            :play-node (game-task-node desert-final-boss-climb)
+            :play-continue "desert-deswalk"
             :kiosk-play-continue #f
             )
           (new 'static 'game-task-info
@@ -1281,7 +1281,66 @@
             :play-continue "desert-bbush-desb-4"
             :kiosk-play-continue #f
             )
-          
+          (new 'static 'game-task-info
+            :name "terraformer"
+            :text-name (text-id progress-missions-desert-final-boss)
+            :pre-play-node (game-task-node desert-final-boss-introduction)
+            :kiosk-play-node (game-task-node desert-final-boss-walker)
+            :pre-play-continue #f
+            :play-node (game-task-node desert-final-boss-walker)
+            :play-continue "desertb-final-boss-start"
+            :kiosk-play-continue #f
+            )
+          (new 'static 'game-task-info
+            :name "wascity-pre-game-2"
+            :text-name (text-id progress-missions-wascityb-game)
+            :pre-play-node (game-task-node wascity-pre-game-introduction)
+            :kiosk-play-node (game-task-node wascity-pre-game-wait)
+            :pre-play-continue "deserte-pre-game-bbush"
+            :play-node (game-task-node wascity-pre-game-resolution)
+            :play-continue "deserte-pre-game-bbush"
+            :kiosk-play-continue #f
+            )
+          (new 'static 'game-task-info
+            :name "wascity-gungame-2"
+            :text-name (text-id progress-missions-wascity-gungame)
+            :pre-play-node (game-task-node wascity-gungame-introduction)
+            :kiosk-play-node (game-task-node wascity-gungame-resolution)
+            :pre-play-continue "wascityb-gungame"
+            :play-node (game-task-node wascity-gungame-resolution)
+            :play-continue "wascityb-gungame-reset"
+            :kiosk-play-continue #f
+            )
+          (new 'static 'game-task-info
+            :name "city-power-game-2"
+            :text-name (text-id progress-missions-city-power-game)
+            :pre-play-node (game-task-node city-power-game-introduction)
+            :kiosk-play-node (game-task-node city-power-game-wait)
+            :pre-play-continue "ctyinda-vinroom"
+            :play-node (game-task-node city-power-game-resolution)
+            :play-continue "vinroom-start"
+            :kiosk-play-continue #f
+            )
+          (new 'static 'game-task-info
+            :name "palace-ruins-patrol-w-bbush"
+            :text-name (text-id progress-missions-palace-ruins-patrol)
+            :pre-play-node (game-task-node city-bbush-get-to-28-introduction)
+            :kiosk-play-node (game-task-node city-bbush-get-to-28-resolution)
+            :pre-play-continue "stadium-tunnel"
+            :play-node (game-task-node city-bbush-get-to-28-resolution)
+            :play-continue "stadium-steps"
+            :kiosk-play-continue #f
+            )
+          (new 'static 'game-task-info
+            :name "palace-ruins-attack-w-bbush"
+            :text-name (text-id progress-missions-palace-ruins-attack)
+            :pre-play-node (game-task-node city-bbush-get-to-28-introduction)
+            :kiosk-play-node (game-task-node city-bbush-get-to-28-resolution)
+            :pre-play-continue "rubblea-start"
+            :play-node (game-task-node city-bbush-get-to-28-resolution)
+            :play-continue "rubblea-no-rhino"
+            :kiosk-play-continue #f
+            )
           (new 'static 'game-task-info
             :name "desert-glide-skip"
             :text-name (text-id progress-missions-desert-glide)
@@ -2255,7 +2314,7 @@
             )
           (new 'static 'game-task-node-info
             :level 'wascity
-            :task (game-task wascity-pre-game)
+            :task (game-task wascity-pre-game-2)
             :name "wascity-pre-game-post-game"
             :when-open (new 'static 'boxed-array :type game-task-event
               (new 'static 'game-task-event
@@ -2290,7 +2349,7 @@
             )
           (new 'static 'game-task-node-info
             :level 'wascity
-            :task (game-task wascity-pre-game)
+            :task (game-task wascity-pre-game-2)
             :name "wascity-pre-game-bronze"
             :when-open #f
             :flags (game-task-node-flag no-restart act1)
@@ -2312,7 +2371,7 @@
             )
           (new 'static 'game-task-node-info
             :level 'wascity
-            :task (game-task wascity-pre-game)
+            :task (game-task wascity-pre-game-2)
             :name "wascity-pre-game-silver"
             :when-open #f
             :flags (game-task-node-flag no-restart act1)
@@ -2334,7 +2393,7 @@
             )
           (new 'static 'game-task-node-info
             :level 'wascity
-            :task (game-task wascity-pre-game)
+            :task (game-task wascity-pre-game-2)
             :name "wascity-pre-game-gold"
             :when-open #f
             :flags (game-task-node-flag no-restart act1)
@@ -4186,7 +4245,7 @@
             )
           (new 'static 'game-task-node-info
             :level 'wascity
-            :task (game-task wascity-gungame)
+            :task (game-task wascity-gungame-2)
             :name "wascity-gungame-play-for-fun"
             :when-open (new 'static 'boxed-array :type game-task-event
               (new 'static 'game-task-event
@@ -4242,7 +4301,7 @@
             )
           (new 'static 'game-task-node-info
             :level 'wascity
-            :task (game-task wascity-gungame)
+            :task (game-task wascity-gungame-2)
             :name "wascity-gungame-bronze"
             :when-open #f
             :flags (game-task-node-flag no-restart act1)
@@ -4264,7 +4323,7 @@
             )
           (new 'static 'game-task-node-info
             :level 'wascity
-            :task (game-task wascity-gungame)
+            :task (game-task wascity-gungame-2)
             :name "wascity-gungame-silver"
             :when-open #f
             :flags (game-task-node-flag no-restart act1)
@@ -4286,7 +4345,7 @@
             )
           (new 'static 'game-task-node-info
             :level 'wascity
-            :task (game-task wascity-gungame)
+            :task (game-task wascity-gungame-2)
             :name "wascity-gungame-gold"
             :when-open #f
             :flags (game-task-node-flag no-restart act1)
@@ -9922,7 +9981,7 @@
             )
           (new 'static 'game-task-node-info
             :level 'city
-            :task (game-task city-power-game)
+            :task (game-task city-power-game-2)
             :name "city-power-game-post-game"
             :when-open (new 'static 'boxed-array :type game-task-event
               (new 'static 'game-task-event
@@ -9951,7 +10010,7 @@
             )
           (new 'static 'game-task-node-info
             :level 'city
-            :task (game-task city-power-game)
+            :task (game-task city-power-game-2)
             :name "city-power-game-bronze"
             :when-open #f
             :flags (game-task-node-flag no-restart act2)
@@ -9973,7 +10032,7 @@
             )
           (new 'static 'game-task-node-info
             :level 'city
-            :task (game-task city-power-game)
+            :task (game-task city-power-game-2)
             :name "city-power-game-silver"
             :when-open #f
             :flags (game-task-node-flag no-restart act2)
@@ -9995,7 +10054,7 @@
             )
           (new 'static 'game-task-node-info
             :level 'city
-            :task (game-task city-power-game)
+            :task (game-task city-power-game-2)
             :name "city-power-game-gold"
             :when-open #f
             :flags (game-task-node-flag no-restart act2)
@@ -14862,7 +14921,7 @@
             )
           (new 'static 'game-task-node-info
             :level 'desert
-            :task (game-task desert-final-boss)
+            :task (game-task terraformer)
             :name "desert-final-boss-introduction"
             :when-open #f
             :flags (game-task-node-flag save-on-life act3)
@@ -14886,10 +14945,10 @@
             )
           (new 'static 'game-task-node-info
             :level 'desert
-            :task (game-task desert-final-boss)
+            :task (game-task terraformer)
             :name "desert-final-boss-walker"
             :when-open #f
-            :flags (game-task-node-flag save-on-life act3)
+            :flags (game-task-node-flag close-task save-on-life act3)
             :parent-node (new 'static 'array game-task-node 4
               (game-task-node desert-final-boss-introduction)
               (game-task-node none)
@@ -22907,7 +22966,7 @@
             :task (game-task city-gun-course-play-for-fun)
             :name "city-gun-course-play-for-fun-introduction"
             :when-open #f
-            :flags (game-task-node-flag auto-close save-on-life bbush)
+            :flags (game-task-node-flag save-on-life bbush)
             :parent-node (new 'static 'array game-task-node 4
               (game-task-node city-gun-course-1-resolution)
               (game-task-node none)
