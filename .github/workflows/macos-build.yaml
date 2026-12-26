@@ -53,7 +53,6 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2.26
         with:
           variant: sccache
-          install: binary
           key: macos-15-intel-${{ inputs.cachePrefix }}-${{ inputs.cmakePreset }}-${{ github.sha }}
           restore-keys: macos-15-intel-${{ inputs.cachePrefix }}-${{ inputs.cmakePreset }}
           max-size: 1000M
