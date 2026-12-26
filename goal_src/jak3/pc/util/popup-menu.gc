@@ -155,9 +155,17 @@
             (pc-encode-utf8-string "<PAD_CIRCLE> Exit" *pc-encoded-temp-string*)
             )
           ((and dynamic-menu? can-reset?)
-            (pc-encode-utf8-string "<PAD_SQUARE> Reset / <PAD_CIRCLE> Back / <PAD_TRIANGLE> Home" *pc-encoded-temp-string*))
+            (pc-encode-utf8-string (if (= (-> this curr-state-index) 1)
+                                       "<PAD_SQUARE> Reset / <PAD_CIRCLE> Back"
+                                       "<PAD_SQUARE> Reset / <PAD_CIRCLE> Back / <PAD_TRIANGLE> Home"
+                                       )
+              *pc-encoded-temp-string*))
           (else
-            (pc-encode-utf8-string "<PAD_CIRCLE> Back / <PAD_TRIANGLE> Home" *pc-encoded-temp-string*))
+            (pc-encode-utf8-string (if (= (-> this curr-state-index) 1)
+                                       "<PAD_CIRCLE> Back"
+                                       "<PAD_CIRCLE> Back / <PAD_TRIANGLE> Home"
+                                       )
+              *pc-encoded-temp-string*))
           )
         (set! (-> font-ctx origin x) (- 25.0 (-> font-ctx origin x)))
         (set! (-> font-ctx origin y) (+ 10.0 (-> font-ctx origin y)))
@@ -284,9 +292,11 @@
       ((cpad-pressed? 0 square)
        (reset! this))
       ((cpad-pressed? 0 circle)
+       ;; go back one level, possibly closing menu
        (when (back! this)
          (send-event this 'close-menu)))
       ((cpad-pressed? 0 triangle)
+       ;; go back to top level menu
        (until (back! this))))
     (draw-menu this)))
 
